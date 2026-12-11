@@ -876,6 +876,16 @@ Some models are supported only via the [Transformers modeling backend](#transfor
     The official `openbmb/MiniCPM-V-2` doesn't work yet, so we need to use a fork (`HwwwH/MiniCPM-V-2`) for now.
     For more details, please see: <https://github.com/vllm-project/vllm/pull/4087#issuecomment-2250397630>
 
+!!! note
+    Qwen3.5 and Qwen3.6 MoE can opt into FP32 routed-expert logits. Set
+    `fp32_router_logits` in the Hugging Face text config. This requires an
+    unquantized BF16 gate on CUDA or ROCm with batch-invariant mode disabled.
+
+    ```bash
+    vllm serve Qwen/Qwen3.5-35B-A3B --dtype bfloat16 \
+        --hf-overrides '{"text_config":{"fp32_router_logits":true}}'
+    ```
+
 #### Transcription
 
 Speech2Text models trained specifically for Automatic Speech Recognition.

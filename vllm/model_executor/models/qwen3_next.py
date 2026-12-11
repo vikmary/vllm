@@ -206,12 +206,21 @@ class Qwen3NextSparseMoeBlock(nn.Module):
             if quant_config is not None and quant_config.get_name() == "inc"
             else None
         )
+        fp32_router_logits = config.model_type == "qwen3_5_moe_text" and getattr(
+            config, "fp32_router_logits", False
+        )
         self.gate = GateLinear(
             config.hidden_size,
             config.num_experts,
+            out_dtype=torch.float32 if fp32_router_logits else None,
             quant_config=gate_quant_config,
             prefix=f"{prefix}.gate",
         )
+        if fp32_router_logits and not self.gate.allow_cublas_router_gemm:
+            raise ValueError(
+                "fp32_router_logits requires an unquantized BF16 gate on CUDA or "
+                "ROCm with VLLM_BATCH_INVARIANT disabled."
+            )
 
         self.shared_expert_gate = ReplicatedLinear(
             config.hidden_size,
@@ -258,6 +267,7 @@ class Qwen3NextSparseMoeBlock(nn.Module):
             reduce_results=reduce_results,
             fuse_shared_experts=self.is_fused_shared_expert_enabled,
             shared_expert_prefix=f"{prefix}.shared_expert",
+            router_logits_dtype=self.gate.out_dtype,
             shared_expert_gate=self.shared_expert_gate
             if self.shared_expert is None
             else None,
